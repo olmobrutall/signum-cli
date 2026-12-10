@@ -32,6 +32,13 @@ export interface HttpOptions {
   trace?: ((line: string) => void) | undefined;
   /** Called when the server rotates the token, so it can be persisted. */
   onTokenRotated?: ((token: string) => void) | undefined;
+  /**
+   * For a credential that can renew itself (an App Grant from `auth login --web`): called once when the
+   * server refuses the token as not authenticated, e.g. because the App session ended. Returns the new
+   * token, which the request is retried with — safe for an operation too, as an authentication failure
+   * happens before anything runs. Throws when the credential cannot be renewed, e.g. a revoked Grant.
+   */
+  refresh?: (() => Promise<string>) | undefined;
   env?: NodeJS.ProcessEnv;
   /**
    * `--explain` (REQ-053): every request not marked `prepare` is handed here, described with its
@@ -202,7 +209,20 @@ export class SignumHttp {
     }
     const body = await this.readBody(res, spec);
     if (res.ok) return { status: res.status, body: body as T, headers: res.headers, notModified: false };
-    throw this.toError(res.status, body);
+    const error = this.toError(res.status, body);
+    if (await this.refreshed(error)) return await this.request<T>(spec);
+    throw error;
+  }
+
+  #refreshedOnce = false;
+
+  /** Renew the token after an authentication failure, once per client: a second failure is real. */
+  private async refreshed(error: CliError): Promise<boolean> {
+    if (!(error instanceof NotAuthenticatedError) || this.opts.refresh === undefined || this.#refreshedOnce) return false;
+    this.#refreshedOnce = true;
+    this.opts.trace?.("< not authenticated: renewing the token with the refresh token\n");
+    this.opts.token = await this.opts.refresh();
+    return true;
   }
 
   /**
@@ -214,7 +234,11 @@ export class SignumHttp {
    */
   async requestLines(spec: RequestSpec, onLine: (line: string) => void): Promise<{ status: number; headers: Headers }> {
     const res = await this.open(spec);
-    if (!res.ok) throw this.toError(res.status, await this.readBody(res, spec));
+    if (!res.ok) {
+      const error = this.toError(res.status, await this.readBody(res, spec));
+      if (await this.refreshed(error)) return await this.requestLines(spec, onLine);
+      throw error;
+    }
     if (res.body === null) return { status: res.status, headers: res.headers };
     // UTF-8 whatever the platform says, and a character split across chunks is held until whole.
     const decoder = new TextDecoder("utf-8");

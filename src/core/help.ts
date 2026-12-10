@@ -138,8 +138,8 @@ export const COMMANDS: CommandSpec[] = [
     subcommands: [
       {
         name: "login",
-        summary: "Store a bearer token handed over from a browser session",
-        usage: "signum auth login --url <url> [--with-token]",
+        summary: "Log in: allow signum in the browser (--web), or store a token handed over from a browser session",
+        usage: "signum auth login --url <url> [--with-token | --web [--consent] [--client-id <id>] [--no-browser]]",
         milestone: "m1",
         description:
           "The target application uses Entra SSO with no Signum.Rest module, so a browser token " +
@@ -152,13 +152,27 @@ export const COMMANDS: CommandSpec[] = [
           "At a terminal you are prompted for it and it is not echoed. Piping works too. It is " +
           "never read from an argument, which would leave it in your shell history and the process " +
           "list — passing one there is refused, not ignored.\n\n" +
-          "--with-token is optional while the handoff is the only mechanism this application " +
-          "supports; it becomes how you choose one when others exist.",
-        flags: [{ name: "with-token", summary: "Browser-handoff token (optional; the only mechanism today)" }],
+          "--with-token is optional: the handoff is what a bare login does.\n\n" +
+          "--web: for an application with Signum.Authorization.AppGrants, which is its own OAuth " +
+          "authorization server. The browser opens the application's consent page, where you allow " +
+          "signum — possibly with less than your own rights, e.g. a role or some projects only — and " +
+          "it comes back to a listener on 127.0.0.1 (authorization code with PKCE; signum holds no " +
+          "secret). The stored access token renews itself with a refresh token when the App session " +
+          "ends, and `auth logout` revokes it in the application. --consent shows the consent page " +
+          "again to change what you allowed; --client-id names another App than 'signum-cli'.",
+        flags: [
+          { name: "with-token", summary: "Browser-handoff token (what a bare login does)" },
+          { name: "web", summary: "Allow signum on the application's consent page (needs Signum.Authorization.AppGrants)" },
+          { name: "consent", summary: "With --web: show the consent page even if signum was allowed before, to change it" },
+          { name: "client-id", arg: "<id>", summary: "With --web: the App registered for signum (default: signum-cli)" },
+          { name: "no-browser", summary: "With --web: only print the address to open, e.g. in a browser on another machine" },
+        ],
         examples: [
           "signum auth login --url https://app.example",
           "signum auth login --url https://app.example --with-token < token.txt",
           'printf %s "$TOKEN" | signum auth login --url https://app.example --with-token',
+          "signum auth login --url https://app.example --web",
+          "signum auth login --url https://app.example --web --consent",
         ],
       },
       {
@@ -201,9 +215,11 @@ export const COMMANDS: CommandSpec[] = [
         description:
           "Credentials are stored per target. Without --url or -i this removes the default " +
           "target's (the most recent login); --all removes every one.\n\n" +
-          "Local only. Signum does not revoke issued tokens: api/auth/logout clears a cookie " +
-          "and performs no revocation, so the token stays valid server-side until the user's " +
-          "password hash or state changes.",
+          "A browser-handoff token is forgotten locally only. Signum does not revoke issued tokens: " +
+          "api/auth/logout clears a cookie and performs no revocation, so the token stays valid " +
+          "server-side until the user's password hash or state changes.\n\n" +
+          "A login with --web is revoked in the application first (OAuth token revocation), which " +
+          "ends the App Grant: its tokens stop working there too.",
         flags: [{ name: "all", summary: "Remove the stored credential for every target" }],
         examples: ["signum auth logout", "signum auth logout --url https://app.example", "signum auth logout --all"],
       },

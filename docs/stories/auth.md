@@ -42,6 +42,18 @@ rule, one redaction rule**, regardless of how the user authenticated.
 
 Traces to: REQ-001, REQ-004 · Priority: `m3` · Feasibility: **confirmed possible today**
 
+> **Implemented against `Signum.Authorization.AppGrants` (2026-12).** That module makes the Signum
+> application its own OAuth authorization server, so the IdP blockers below do not apply: the
+> loopback redirect is registered on the application's own App (`signum-cli`, public client), and
+> **PKCE is required** rather than unimplemented. `signum auth login --web` follows AC-01.1, 01.3,
+> 01.8 and 01.9 as written; the others differ: endpoints come from
+> `.well-known/openid-configuration` (01.2), the code is exchanged at the standard token endpoint
+> for an access and a refresh token (01.4), there is no client secret anywhere (01.5), the client
+> id defaults to `signum-cli` with `--client-id` to override (01.6), and PKCE is always used (01.7).
+> The access token is limited to the App Grant the user allowed on the consent page, renews itself
+> with the refresh token, and `auth logout` revokes the Grant. Applications with only
+> `Signum.Authorization.OpenID` remain as described below.
+
 > **Scope note.** This is the path for deployments using `Signum.Authorization.OpenID`. For the
 > **target application it is not reachable, and the reason is one step earlier than this story used
 > to say:** `GET api/auth/openIDEndpoints` returns **404** there (observed 2026-07-28). A 404 rather
