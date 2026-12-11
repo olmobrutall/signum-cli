@@ -5,9 +5,15 @@ source of truth: a release tag `v<version>` must match it (see the README's rele
 
 ## Unreleased
 
+### Changed
+
+- **`signum auth login` logs in in the browser by default** (below). The token handoff is now
+  `--token`; `--with-token` still works as its older name. A script that pipes a token into a bare
+  `auth login` must add `--token`.
+
 ### Added
 
-- **`signum auth login --web`** (STORY-01, REQ-004), for applications with
+- **Browser login, `signum auth login`** (STORY-01, REQ-004), for applications with
   `Signum.Authorization.AppGrants`, which are their own OAuth authorization server. The browser
   opens the application's consent page, where the user allows signum — possibly with less than
   their own rights — and it returns to a listener on 127.0.0.1: authorization code with PKCE, as a

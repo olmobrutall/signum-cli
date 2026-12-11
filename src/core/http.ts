@@ -343,7 +343,7 @@ export class SignumHttp {
       headers[this.authHeader] = `Bearer ${this.opts.token}`;
     } else if (spec.allowAnonymous !== true) {
       throw new NotAuthenticatedError("no stored credential for this target", {
-        loginHint: { url: this.opts.baseUrl, render: (login) => "Run `" + login + " --with-token`. See `signum help auth`." },
+        loginHint: { url: this.opts.baseUrl, render: (login) => "Run `" + login + "` (or `" + login + " --token`). See `signum help auth`." },
       });
     }
 
@@ -402,7 +402,7 @@ export class SignumHttp {
       if (failure !== undefined) {
         // Surfaced, never swallowed: a lost rotation costs a manual browser step (AC-12.12).
         throw new CliError(`token was rotated by the server but could not be saved: ${failure}`, ExitCode.Unexpected, {
-          hint: "Re-run `signum auth login --with-token` to store a fresh token.",
+          hint: "Re-run `signum auth login` to store a fresh token.",
         });
       }
     }

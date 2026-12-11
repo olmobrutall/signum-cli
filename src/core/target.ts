@@ -37,7 +37,7 @@ export function resolveTarget(ctx: Ctx, options: { requireAuth?: boolean } = {})
   if (url === undefined) {
     throw new UsageError("no target application specified", {
       hint:
-        "Pass --url <url>, set SIGNUM_URL, or run `signum auth login --url <url> --with-token`.\n" +
+        "Pass --url <url>, set SIGNUM_URL, or run `signum auth login --url <url>`.\n" +
         "Discovery commands need only a URL — no credentials (see `signum help auth`).",
     });
   }
@@ -69,7 +69,7 @@ export function resolveTarget(ctx: Ctx, options: { requireAuth?: boolean } = {})
       loginHint: {
         url,
         render: (login) =>
-          "Run `" + login + " --with-token`, or set SIGNUM_TOKEN for a\n" +
+          "Run `" + login + "` (or `" + login + " --token`), or set SIGNUM_TOKEN for a\n" +
           "non-interactive run. See `signum help auth`.",
       },
     });
@@ -116,7 +116,7 @@ async function refreshStoredGrant(url: string, env: NodeJS.ProcessEnv, timeoutMs
       url,
       render: (login: string) =>
         "The access was revoked, or the App or the user was deactivated, so a new consent is needed:\n" +
-        "  " + login + " --web",
+        "  " + login,
     },
   };
   if (credential?.refreshToken === undefined) throw new NotAuthenticatedError("the App session ended and there is no refresh token", relogin);

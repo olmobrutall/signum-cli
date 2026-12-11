@@ -45,7 +45,7 @@ Traces to: REQ-001, REQ-004 · Priority: `m3` · Feasibility: **confirmed possib
 > **Implemented against `Signum.Authorization.AppGrants` (2026-12).** That module makes the Signum
 > application its own OAuth authorization server, so the IdP blockers below do not apply: the
 > loopback redirect is registered on the application's own App (`signum-cli`, public client), and
-> **PKCE is required** rather than unimplemented. `signum auth login --web` follows AC-01.1, 01.3,
+> **PKCE is required** rather than unimplemented. `signum auth login` (the default; `--web` says so explicitly) follows AC-01.1, 01.3,
 > 01.8 and 01.9 as written; the others differ: endpoints come from
 > `.well-known/openid-configuration` (01.2), the code is exchanged at the standard token endpoint
 > for an access and a refresh token (01.4), there is no client secret anywhere (01.5), the client
@@ -255,7 +255,7 @@ prompt, so that I never hang waiting for input that cannot arrive.
 **Acceptance Criteria:**
 - AC-09.1: With no TTY, the CLI **never** prompts — it fails with a message naming the environment variable that would have satisfied it.
 - AC-09.2: Every credential can be supplied by environment variable — `SIGNUM_TOKEN` in m1, since the browser handoff is the only mechanism. It takes precedence over a stored credential, is never written to disk, and cannot receive a `New_Token` rotation, which is reported rather than attempted.
-- AC-09.3: No auth path requires a browser unless `--web` is passed explicitly.
+- AC-09.3: No auth path requires a browser unless `--web` is passed explicitly. *(**Amended 2026-12:** the browser login is the default of `auth login`, the handoff is `--token`. Non-interactive runs are unaffected: they use `SIGNUM_TOKEN`, or pipe a token with `--token`.)*
 - AC-09.4: Auth failures are reported on stderr in a stable form; stdout stays reserved for data.
 - AC-09.5: A missing credential exits **3 (not authenticated)**, and a *rejected* one also exits 3 with a different message; a malformed **flag** is exit 2 (usage). *(Amended: the original made a missing credential usage-class, i.e. exit 2. Exit 3 is more useful — it tells a script that re-authenticating may help, which is exactly the distinction REQ-051 exists to draw, whereas exit 2 says "you typed something wrong". Implemented deliberately; see the comment in `core/target.ts`.)*
 

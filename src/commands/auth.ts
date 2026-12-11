@@ -67,16 +67,16 @@ async function login(ctx: Ctx): Promise<ExitCode> {
   const url = ctx.named;
   if (url === undefined) {
     throw new UsageError("--url is required to log in", {
-      hint: "signum auth login --url https://app.example --with-token",
+      hint: "signum auth login --url https://app.example",
     });
   }
-  if (flag(ctx, "web")) return await webLogin(ctx, url);
-  const handoff = handoffInstructions(url, ctx.args.flags.instance);
 
-  // A token given as an ARGUMENT is refused, loudly. `--with-token` is boolean, so a value after it
+  // A token given as an ARGUMENT is refused, loudly. `--token` is boolean, so a value after it
   // lands in positionals — where login ignored it, prompted anyway, and said nothing. The user's
   // token was then sitting in their shell history and their process list for no benefit at all,
-  // which is the precise failure AC-12.1 exists to prevent.
+  // which is the precise failure AC-12.1 exists to prevent. Checked before choosing the mechanism, so
+  // a token typed after a bare `auth login` is refused as well, not silently dropped by the browser login.
+  const tokenLogin = loginCommand(url, ctx.args.flags.instance) + " --token";
   const stray = ctx.args.positionals[1];
   if (stray !== undefined) {
     throw new UsageError("the token must not be passed as an argument", {
@@ -85,19 +85,19 @@ async function login(ctx: Ctx): Promise<ExitCode> {
         "compromised: obtain a fresh one and clear the entry (`history -d`, or your shell's\n" +
         "equivalent).\n\n" +
         "Run the command WITHOUT the token and paste it at the prompt, or pipe it:\n" +
-        "  " + loginCommand(url, ctx.args.flags.instance) + "\n" +
-        '  printf %s "$TOKEN" | ' + loginCommand(url, ctx.args.flags.instance) + "\n",
+        "  " + tokenLogin + "\n" +
+        '  printf %s "$TOKEN" | ' + tokenLogin + "\n",
     });
   }
 
-  // `--with-token` is accepted but NOT required. The browser handoff is the only mechanism this
-  // application supports (ADR 0004 Decision 4), so demanding a flag that selects the only option is
-  // ceremony — and it made `signum auth login --url …`, the obvious command, fail with an error
-  // telling the user to add something that changes nothing.
-  //
-  // The flag stays meaningful for later: once REQ-004's `--web` or REQ-002's API keys exist, `auth
-  // login` will have a mechanism to choose and this becomes how you choose it.
-  void flag(ctx, "with-token");
+  // The browser login (STORY-01) is the default: nothing to copy, the user chooses what signum may do,
+  // the token renews itself and logout revokes it. It needs Signum.Authorization.AppGrants; without it,
+  // `--token` is the browser handoff (STORY-12), which works against any Signum application.
+  // `--with-token` is its older name. `--web` is accepted, and says the default out loud.
+  const handoffLogin = flag(ctx, "token") || flag(ctx, "with-token");
+  if (handoffLogin && flag(ctx, "web")) throw new UsageError("--token and --web are two ways to log in: choose one");
+  if (!handoffLogin) return await webLogin(ctx, url);
+  const handoff = handoffInstructions(url, ctx.args.flags.instance);
 
   // Never an argument, which would leak into shell history and the process list (AC-12.1). But
   // "not an argument" does not have to mean "not typed": a hidden read from the terminal keeps the
@@ -417,7 +417,7 @@ async function status(ctx: Ctx): Promise<ExitCode> {
       if (hasEnvToken) ctx.io.out("SIGNUM_TOKEN is set, but no target URL is — pass --url or set SIGNUM_URL.\n");
       renderProfiles(ctx, known);
       if (known.length > 0) ctx.io.out("\nPick one with -i <instance>, or make it the default: signum auth switch <instance>\n");
-      else ctx.io.out("\n" + handoffInstructions() + "\n");
+      else ctx.io.out("\nLog in in the browser:  signum auth login --url <url>\nOr, without Signum.Authorization.AppGrants, hand over a token.\n" + handoffInstructions() + "\n");
     }
     return ExitCode.NotAuthenticated;
   }

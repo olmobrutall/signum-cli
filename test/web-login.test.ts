@@ -262,7 +262,7 @@ describe("an App Grant renews itself, and logout revokes it", () => {
     const r = await cli(["get", "Order", "42", "--url", base, "--json"]);
     expect(r.code).toBe(ExitCode.NotAuthenticated);
     expect(r.err).toContain("could not be renewed");
-    expect(r.err).toContain("--web");
+    expect(r.err).toContain(`signum auth login --url ${base}`);
   });
 
   it("auth logout revokes the Grant in the application, then forgets the credential", async () => {
